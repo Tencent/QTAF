@@ -219,31 +219,36 @@ class TypesRegistryTest(unittest.TestCase):
 
 
 class RequirementsFileTest(unittest.TestCase):
-    """requirements.txt 内容约束：setuptools 不再有 <81 上限，且按 Python 版本分流"""
+    """requirements.txt 内容约束：setuptools 保留但不限制版本"""
 
     def setUp(self):
         self.req_path = os.path.join(BASE_DIR, "requirements.txt")
         with open(self.req_path) as fd:
             self.content = fd.read()
+        self.reqs = [str(it) for it in pkg.parse_requirements(self.content)]
 
-    def test_no_setuptools_upper_bound(self):
-        compact = self.content.replace(" ", "").lower()
-        self.assertNotIn("setuptools<81", compact)
+    def _get(self, name):
+        return [it for it in self.reqs if it.split(";")[0].split(">")[0].startswith(name)]
 
-    def test_setuptools_limited_to_old_python(self):
-        reqs = [
-            str(it)
-            for it in pkg.parse_requirements(self.content)
-        ]
-        setuptools_reqs = [it for it in reqs if it.startswith("setuptools")]
+    def test_setuptools_kept(self):
+        """保留 setuptools，兼容历史行为（下游可能依赖它构建扩展/使用 pkg_resources）"""
+        setuptools_reqs = self._get("setuptools")
         self.assertEqual(len(setuptools_reqs), 1)
-        self.assertIn('python_version < "3.8"', setuptools_reqs[0])
 
-    def test_packaging_needed_on_py38_plus(self):
-        reqs = [str(it) for it in pkg.parse_requirements(self.content)]
-        packaging_reqs = [it for it in reqs if it.startswith("packaging")]
+    def test_setuptools_not_version_limited(self):
+        """不限制版本：既不能有上限（否则 3.9+ 被钉到旧版），也不该写死下限（低版本 Python 无解）"""
+        setuptools_reqs = self._get("setuptools")
+        self.assertEqual(setuptools_reqs, ["setuptools"])
+
+    def test_setuptools_not_marked_by_python_version(self):
+        """不加 python_version 分流，避免 3.8+ 环境下 setuptools 消失造成隐式破坏"""
+        for req in self._get("setuptools"):
+            self.assertNotIn("python_version", req)
+
+    def test_packaging_declared(self):
+        packaging_reqs = self._get("packaging")
         self.assertEqual(len(packaging_reqs), 1)
-        self.assertIn('python_version >= "3.8"', packaging_reqs[0])
+        self.assertNotIn("python_version", packaging_reqs[0])
 
 
 class MergeRequirementsTest(unittest.TestCase):
