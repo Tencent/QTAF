@@ -67,6 +67,10 @@ jobs:
         run: |
           python -m pip install --upgrade pip pytest pytest-cov codecov mock
           pip install -r requirements.txt
+      - name: Upgrade setuptools on Python 3.9+
+        if: matrix.python-version != '2.7'
+        run: |
+          pip install --upgrade "setuptools>=81"
       - name: Run Tests
         run: |
           python -m pytest tests/ --cov=testbase --cov-report=xml

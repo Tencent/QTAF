@@ -113,3 +113,6 @@ Pipfile.lock
 .DS_Store
 version.txt
 *.prefs
+
+# BugBot runtime data (do not commit)
+.bugbot/

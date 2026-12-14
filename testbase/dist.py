@@ -23,9 +23,8 @@ import shutil
 import zipfile
 import subprocess
 
-import pkg_resources
-
 from testbase import resource
+from testbase.compat import pkg as pkg_resources
 from testbase.conf import settings
 from testbase.util import codecs_open
 

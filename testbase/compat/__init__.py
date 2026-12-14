@@ -17,6 +17,8 @@
 
 import sys
 
+from . import _pkg as pkg
+
 if sys.version_info[0] == 3 and sys.version_info[1] >= 12:
     from . import _imp as imp
 else:

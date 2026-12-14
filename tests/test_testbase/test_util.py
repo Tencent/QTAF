@@ -15,6 +15,7 @@
 """util test
 """
 
+import os
 import threading
 import time
 import unittest
@@ -94,3 +95,16 @@ class UtilTest(unittest.TestCase):
         with modify_settings(QTAF_STACK_FILTERS=["func_wrapper"]):
             stack = func_wrapper()
             assert "func_wrapper" not in stack
+
+    def test_get_inner_resource(self):
+        file_path = util.get_inner_resource("qta_statics", "TestReport.xsl")
+        self.assertTrue(os.path.isfile(file_path))
+        self.assertEqual(os.path.basename(file_path), "TestReport.xsl")
+
+    def test_get_inner_resource_not_existed(self):
+        self.assertRaises(
+            RuntimeError,
+            util.get_inner_resource,
+            "qta_statics",
+            "not_existed_resource.xsl",
+        )

@@ -1,3 +1,4 @@
 six >= 1.11.0
 ply == 3.11
-setuptools < 81
+packaging; python_version >= "3.8"
+setuptools; python_version < "3.8"

@@ -17,9 +17,8 @@
 
 import traceback
 
-import pkg_resources
-
 from testbase import runner, report, resource, logger
+from testbase.compat import pkg as pkg_resources
 
 RUNNER_ENTRY_POINT = "qtaf.runner"
 REPORT_ENTRY_POINT = "qtaf.report"

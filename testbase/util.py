@@ -33,9 +33,9 @@ from inspect import isclass, getmro, types
 from xml.dom.minidom import Node
 from datetime import datetime
 
-import pkg_resources
 import six
 
+from testbase.compat import pkg as pkg_resources
 from tuia.exceptions import TimeoutError
 
 default_locale = locale.getdefaultlocale()
