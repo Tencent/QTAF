@@ -74,6 +74,20 @@ else:
         return ast.Name(str(c), ast.Load())
 
 
+def make_alias(name, asname, lineno, col_offset):
+    """构造ast.alias节点
+
+    Python3.10开始ast.alias带有lineno/col_offset等位置属性且为编译的必填字段，
+    这里统一补充位置信息，同时兼容低版本（低版本alias无位置属性）
+    """
+    alias = ast.alias(name, asname)
+    if "lineno" in alias._attributes:
+        alias.lineno = lineno
+    if "col_offset" in alias._attributes:
+        alias.col_offset = col_offset
+    return alias
+
+
 def set_location(node, lineno, col_offset):
     """Set node location information recursively."""
 
@@ -118,6 +132,11 @@ class AssertionRewriter(ast.NodeVisitor):
             stack = traceback.format_exc()
             msg = "[WARN]rewrite item %s failed: %s" % (item, stack)
             print(msg, file=sys.stderr)
+            # 重写失败同样加入缓存，避免每次调用都重新解析源码并重复打印日志
+            try:
+                _AssertHookedCache().add(item)
+            except ValueError:
+                pass
 
     def rewrite_(self, item):
         """Find all assert statements in *mod* and rewrite them."""
@@ -138,47 +157,24 @@ class AssertionRewriter(ast.NodeVisitor):
             builtins_mod = "builtins"
         else:
             builtins_mod = "__builtin__"
-        # Now actually insert the special imports.
-        if sys.version_info >= (3, 10):
-            aliases = [
-                ast.alias(builtins_mod, "_py_builtins_", lineno=lineno, col_offset=0),
-                ast.alias(
-                    "testbase.assertion",
-                    "_qtaf_assert_",
-                    lineno=lineno,
-                    col_offset=0,
-                ),
-            ]
-        else:
-            aliases = [
-                ast.alias(builtins_mod, "_py_builtins_"),
-                ast.alias("testbase.assertion", "_qtaf_assert_"),
-            ]
+        aliases = [
+            make_alias(builtins_mod, "_py_builtins_", lineno, col_offset),
+            make_alias("testbase.assertion", "_qtaf_assert_", lineno, col_offset),
+        ]
 
         imports = [
             ast.Import([alias], lineno=lineno, col_offset=col_offset)
             for alias in aliases
         ]
-        if sys.version_info >= (3, 10):
-            imports.append(
-                ast.ImportFrom(
-                    module="testbase.testresult",
-                    names=[ast.alias("EnumLogLevel", None, lineno=lineno, col_offset=0)],
-                    level=0,
-                    lineno=lineno,
-                    col_offset=col_offset,
-                )
+        imports.append(
+            ast.ImportFrom(
+                module="testbase.testresult",
+                names=[make_alias("EnumLogLevel", None, lineno, col_offset)],
+                level=0,
+                lineno=lineno,
+                col_offset=col_offset,
             )
-        else:
-            imports.append(
-                ast.ImportFrom(
-                    module="testbase.testresult",
-                    names=[ast.alias("EnumLogLevel", None)],
-                    level=0,
-                    lineno=lineno,
-                    col_offset=col_offset,
-                )
-            )
+        )
         func_node.body[pos:pos] = imports
         nodes = [func_node]
         self.rewrite_code = False
@@ -187,6 +183,7 @@ class AssertionRewriter(ast.NodeVisitor):
             self.iter_ast_node(node)
         if self.rewrite_code:
             source_file = inspect.getsourcefile(func)
+            ast.fix_missing_locations(mod)
             new_code = compile(mod, source_file, "exec")
             set_func_code(func, new_code)
         _AssertHookedCache().add(func)
